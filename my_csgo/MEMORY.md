@@ -112,12 +112,20 @@ Este arquivo preserva as decisões arquiteturais, constantes calibradas de jogab
 
 ---
 
-## 🗺️ Elementos do Mapa (Dust 2 Mini)
+## 🗺️ Elementos do Mapa (Dust 2 Mini HD)
 - **Dimensões**: 70m x 70m com paredes perimétricas de 6m de altura.
-- **Bombsite A**: Plataforma elevada a 1.2m com rampa de acesso, caixas empilhadas e grafite clássico com a letra "A".
-- **Container Azul**: Cobertura industrial de metal.
+- **Texturas PBR & Bump Maps Procedurais**: Bump maps para pavimento de arenito e tijolos de parede, relevo em argamassa e texturas de madeira e juta.
+- **Double Doors do Long**: Portas duplas verde-oliva clássicas do Dust II entreabertas com fresta tática para trocação no Long.
+- **Catwalk / Short A**: Passarela elevada a 1.2m com rampa de acesso a partir do Mid e parapeito de cobertura.
+- **Bombsite A**: Plataforma elevada com rampa, caixas empilhadas, barricadas de sacos de areia e grafite com a letra "A".
+- **Container Azul**: Cobertura industrial de metal corrugado com estêncil militar.
+- **Palmeiras do Deserto**: Palmeiras procedurais no pátio do CT Spawn e no pátio Leste.
+- **Toldo de Bazar (Awning)**: Tecido listrado rústico sobre suporte de madeira na entrada do túnel.
+- **Barricadas de Sacos de Areia**: Coberturas baixas para trocação agachada no Catwalk, saída do Long e Bombsite A.
+- **Silhueta de Cenário Externo**: Minarete de 18m e cúpula mourisca dourada visíveis acima da muralha norte.
+- **Iluminação Industrial & Atmosfera**: Luminárias industriais suspensas com luz alaranjada quente (`PointLight`) sob o arco e no Catwalk; sistema de 240 partículas de poeira dourada flutuando com o vento do deserto (*ambient dust motes*).
 - **Arco e Túnel ("Long")**: Ponto tático para trocação de tiros à distância.
-- **Área Central ("Mid")**: Caixas e pilares para avanço tático e emboscadas.
+- **Área Central ("Mid")**: Caixas, pilares e conexões com Catwalk e Bombsite A.
 
 ---
 

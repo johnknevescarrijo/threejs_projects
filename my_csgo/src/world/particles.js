@@ -20,6 +20,9 @@ export class ParticleSystem {
       metalness: 0.95,
       roughness: 0.25
     });
+
+    // Ambient floating desert dust motes
+    this._initAmbientDust();
   }
 
   // Create physical brass bullet casing popping out of weapon ejection port
@@ -343,5 +346,72 @@ export class ParticleSystem {
         c.bounced++;
       }
     }
+
+    // Update ambient atmospheric dust motes
+    if (this.ambientDustMesh) {
+      this.ambientTime += delta;
+      const posAttr = this.ambientDustGeo.attributes.position;
+      const arr = posAttr.array;
+
+      for (let i = 0; i < this.ambientDustData.length; i++) {
+        const d = this.ambientDustData[i];
+
+        // Gentle desert breeze drift + subtle sine wave floating
+        arr[i * 3] += (d.speedX + Math.sin(this.ambientTime * d.freq + d.phase) * 0.08) * delta;
+        arr[i * 3 + 1] = d.origY + Math.sin(this.ambientTime * d.freq * 0.7 + d.phase) * d.ampY;
+        arr[i * 3 + 2] += (d.speedZ + Math.cos(this.ambientTime * d.freq + d.phase) * 0.08) * delta;
+
+        // Wrap around map boundary so atmosphere is continuous
+        if (arr[i * 3] > 34) arr[i * 3] = -34;
+        else if (arr[i * 3] < -34) arr[i * 3] = 34;
+
+        if (arr[i * 3 + 2] > 34) arr[i * 3 + 2] = -34;
+        else if (arr[i * 3 + 2] < -34) arr[i * 3 + 2] = 34;
+      }
+
+      posAttr.needsUpdate = true;
+    }
+  }
+
+  // Atmospheric golden desert dust motes floating gently across Dust II
+  _initAmbientDust(count = 240) {
+    this.ambientDustGeo = new THREE.BufferGeometry();
+    const positions = new Float32Array(count * 3);
+    this.ambientDustData = [];
+
+    for (let i = 0; i < count; i++) {
+      const x = (Math.random() - 0.5) * 68;
+      const y = 0.3 + Math.random() * 5.5;
+      const z = (Math.random() - 0.5) * 68;
+
+      positions[i * 3] = x;
+      positions[i * 3 + 1] = y;
+      positions[i * 3 + 2] = z;
+
+      this.ambientDustData.push({
+        origY: y,
+        speedX: 0.12 + Math.random() * 0.22,
+        speedZ: 0.08 + Math.random() * 0.16,
+        phase: Math.random() * Math.PI * 2,
+        freq: 0.8 + Math.random() * 1.2,
+        ampY: 0.12 + Math.random() * 0.24
+      });
+    }
+
+    this.ambientDustGeo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+
+    this.ambientDustMat = new THREE.PointsMaterial({
+      color: 0xfde68a,
+      size: 0.16,
+      map: this.dustTexture,
+      transparent: true,
+      opacity: 0.38,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false
+    });
+
+    this.ambientDustMesh = new THREE.Points(this.ambientDustGeo, this.ambientDustMat);
+    this.scene.add(this.ambientDustMesh);
+    this.ambientTime = 0;
   }
 }
