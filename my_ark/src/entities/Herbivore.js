@@ -1,9 +1,9 @@
 import * as THREE from 'three';
 import { Dinosaur } from './Dinosaur.js';
-import { createCelMaterial, attachOutline } from '../shaders/CelShading.js';
+import { createCelMaterial } from '../shaders/CelShading.js';
 
 /**
- * Herbivore (Parasaur / Triceratops) - Massive neutral herbivore, tamable, rideable mount
+ * Herbivore (Parasaurolophus) - Massive noble herbivore, glowing neon crest, tamable, rideable mount
  */
 
 export class Herbivore extends Dinosaur {
@@ -11,10 +11,10 @@ export class Herbivore extends Dinosaur {
     super(scene, terrain, particleSystem, audioManager, {
       name: options.name || 'Parasauro',
       species: 'herbivore',
-      hp: 350,
-      damage: 10,
-      speed: 3.0,
-      runSpeed: 7.5,
+      hp: 380,
+      damage: 15,
+      speed: 3.2,
+      runSpeed: 8.2,
       isTamable: true,
       ...options
     });
@@ -24,161 +24,226 @@ export class Herbivore extends Dinosaur {
   }
 
   buildModel() {
-    this.baseBodyY = 1.6;
+    this.baseBodyY = 1.65;
 
-    // Materials - Warm Earthy Teal/Olive skin + Glowing Neon Green/Yellow Crest
-    const skinMat = createCelMaterial({ color: 0x3d705a, flatShading: true });
-    const underbellyMat = createCelMaterial({ color: 0x8a9b6c, flatShading: true });
-    const crestMat = createCelMaterial({ color: 0x48e841, emissive: 0x36b830, flatShading: true }); // Neon Green/Yellow
-    const crestTipMat = createCelMaterial({ color: 0xfceb38, emissive: 0xd4b814, flatShading: true });
-    const eyeMat = createCelMaterial({ color: 0x11161d, flatShading: true });
+    // Materials - Forest Moss Jade skin + Radiant Neon Green/Yellow Crest
+    const skinMat = createCelMaterial({ color: 0x32674e, hero: true });
+    const underbellyMat = createCelMaterial({ color: 0x8a9b6a, hero: true });
+    const crestMat = createCelMaterial({ color: 0x22c55e, emissive: 0x16a34a, hero: true }); // Radiant Neon Emerald
+    const crestStripeMat = createCelMaterial({ color: 0xfacc15, emissive: 0xeab308, hero: true }); // Radiant Neon Gold
+    const eyeMat = createCelMaterial({ color: 0x0f172a, hero: true });
+    const saddleMat = createCelMaterial({ color: 0x78350f, hero: true });
+    const blanketMat = createCelMaterial({ color: 0xb45309, hero: true });
 
-    // 1. Massive Torso / Body
-    const bodyGeom = new THREE.CylinderGeometry(1.1, 1.3, 3.2, 7);
-    bodyGeom.rotateX(Math.PI / 2);
-    this.limbs.body = new THREE.Mesh(bodyGeom, skinMat);
+    // 1. Massive Torso / Body (Sculpted arched barrel ribcage)
+    this.limbs.body = new THREE.Group();
     this.limbs.body.position.set(0, this.baseBodyY, 0);
-    this.limbs.body.castShadow = true;
-    attachOutline(this.limbs.body, 0.05, 0x07140e);
     this.group.add(this.limbs.body);
 
-    // Belly plate
-    const bellyGeom = new THREE.CylinderGeometry(0.9, 1.1, 2.8, 5);
-    bellyGeom.rotateX(Math.PI / 2);
+    // Main barrel chest
+    const chestGeom = new THREE.CylinderGeometry(1.05, 1.25, 2.2, 8);
+    chestGeom.rotateX(Math.PI / 2.1);
+    const chest = new THREE.Mesh(chestGeom, skinMat);
+    chest.position.set(0, 0.1, 0.4);
+    chest.castShadow = true;
+    this.limbs.body.add(chest);
+
+    // Pelvis & rear flanks
+    const hipGeom = new THREE.CylinderGeometry(1.15, 1.3, 1.8, 8);
+    hipGeom.rotateX(Math.PI / 2);
+    const hip = new THREE.Mesh(hipGeom, skinMat);
+    hip.position.set(0, 0.15, -0.9);
+    this.limbs.body.add(hip);
+
+    // Soft underbelly
+    const bellyGeom = new THREE.CylinderGeometry(0.85, 1.05, 2.6, 6);
+    bellyGeom.rotateX(Math.PI / 2.1);
     const belly = new THREE.Mesh(bellyGeom, underbellyMat);
-    belly.position.set(0, -0.3, 0);
+    belly.position.set(0, -0.28, -0.1);
     this.limbs.body.add(belly);
 
-    // Saddle (mount gear, visible when tamed)
-    const saddleGeom = new THREE.BoxGeometry(1.4, 0.35, 1.2);
-    const saddleMat = createCelMaterial({ color: 0x784421, flatShading: true });
-    this.saddleMesh = new THREE.Mesh(saddleGeom, saddleMat);
-    this.saddleMesh.position.set(0, 1.0, 0.2);
-    attachOutline(this.saddleMesh, 0.04, 0x240f03);
+    // Dorsal spine ridge
+    const ridgeGeom = new THREE.BoxGeometry(0.18, 0.28, 3.2);
+    const ridge = new THREE.Mesh(ridgeGeom, crestMat);
+    ridge.position.set(0, 1.18, -0.2);
+    this.limbs.body.add(ridge);
+
+    // 2. Leather Riding Saddle & Tribal Blanket (Visible when tamed)
+    this.saddleMesh = new THREE.Group();
+    this.saddleMesh.position.set(0, 0.95, 0.2);
+
+    const blanket = new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.1, 1.4), blanketMat);
+    this.saddleMesh.add(blanket);
+
+    const saddleSeat = new THREE.Mesh(new THREE.BoxGeometry(1.2, 0.35, 1.0), saddleMat);
+    saddleSeat.position.y = 0.2;
+    this.saddleMesh.add(saddleSeat);
+
+    // Cantle & pommel
+    const pommel = new THREE.Mesh(new THREE.BoxGeometry(0.8, 0.3, 0.2), saddleMat);
+    pommel.position.set(0, 0.4, 0.45);
+    const cantle = new THREE.Mesh(new THREE.BoxGeometry(0.8, 0.35, 0.2), saddleMat);
+    cantle.position.set(0, 0.42, -0.45);
+    this.saddleMesh.add(pommel, cantle);
+
     this.saddleMesh.visible = false;
     this.limbs.body.add(this.saddleMesh);
 
-    // 2. Neck & Head with Magnificent Crest
+    // 3. Arched Neck & Majestic Cranial Crest Head
     this.limbs.neck = new THREE.Group();
     this.limbs.neck.position.set(0, 0.4, 1.4);
     this.limbs.body.add(this.limbs.neck);
 
-    const neckMeshGeom = new THREE.CylinderGeometry(0.5, 0.8, 1.6, 6);
-    neckMeshGeom.rotateX(Math.PI / 5);
-    const neckMesh = new THREE.Mesh(neckMeshGeom, skinMat);
-    neckMesh.position.set(0, 0.6, 0.4);
-    attachOutline(neckMesh, 0.045, 0x07140e);
-    this.limbs.neck.add(neckMesh);
+    // Lower muscular neck
+    const neck1Geom = new THREE.CylinderGeometry(0.55, 0.85, 1.3, 7);
+    neck1Geom.rotateX(Math.PI / 3.2);
+    const neck1 = new THREE.Mesh(neck1Geom, skinMat);
+    neck1.position.set(0, 0.45, 0.3);
+    this.limbs.neck.add(neck1);
 
     // Head
     this.limbs.head = new THREE.Group();
-    this.limbs.head.position.set(0, 1.2, 0.9);
+    this.limbs.head.position.set(0, 1.1, 0.8);
     this.limbs.neck.add(this.limbs.head);
 
-    const headGeom = new THREE.BoxGeometry(0.7, 0.65, 1.2);
-    const headMesh = new THREE.Mesh(headGeom, skinMat);
-    attachOutline(headMesh, 0.04, 0x07140e);
-    this.limbs.head.add(headMesh);
+    // Cranium
+    const craniumGeom = new THREE.BoxGeometry(0.65, 0.58, 0.9);
+    const cranium = new THREE.Mesh(craniumGeom, skinMat);
+    this.limbs.head.add(cranium);
 
-    // Beak / Snout
-    const beakGeom = new THREE.ConeGeometry(0.4, 0.8, 5);
-    beakGeom.rotateX(-Math.PI / 2);
+    // Duckbill Snout
+    const beakGeom = new THREE.BoxGeometry(0.58, 0.35, 0.85);
+    beakGeom.translate(0, -0.08, 0.55);
     const beak = new THREE.Mesh(beakGeom, underbellyMat);
-    beak.position.set(0, -0.1, 0.8);
-    attachOutline(beak, 0.03, 0x07140e);
     this.limbs.head.add(beak);
 
-    // Magnificent Glowing Cranial Crest (Parasaurolophus curved horn)
-    const crestCurve = new THREE.Group();
-    crestCurve.position.set(0, 0.3, -0.2);
+    // Chewing Lower Jaw
+    this.limbs.jaw = new THREE.Group();
+    this.limbs.jaw.position.set(0, -0.15, 0.1);
+    this.limbs.head.add(this.limbs.jaw);
 
-    const c1Geom = new THREE.CylinderGeometry(0.25, 0.35, 1.6, 6);
-    c1Geom.rotateX(-Math.PI / 3);
+    const jawGeom = new THREE.BoxGeometry(0.5, 0.22, 0.8);
+    jawGeom.translate(0, -0.05, 0.4);
+    const jawMesh = new THREE.Mesh(jawGeom, underbellyMat);
+    this.limbs.jaw.add(jawMesh);
+
+    // Gentle Eyes
+    const eyeGeom = new THREE.SphereGeometry(0.1, 6, 6);
+    const leftEye = new THREE.Mesh(eyeGeom, eyeMat);
+    leftEye.position.set(0.35, 0.15, 0.15);
+    const rightEye = new THREE.Mesh(eyeGeom, eyeMat);
+    rightEye.position.set(-0.35, 0.15, 0.15);
+    this.limbs.head.add(leftEye, rightEye);
+
+    // Magnificent Curved Parasaur Crest (Sweeping backwards like a trombone horn)
+    const crestGroup = new THREE.Group();
+    crestGroup.position.set(0, 0.25, -0.15);
+
+    // Crest base arch
+    const c1Geom = new THREE.CylinderGeometry(0.24, 0.34, 1.5, 7);
+    c1Geom.rotateX(-Math.PI / 2.8);
     const c1 = new THREE.Mesh(c1Geom, crestMat);
-    c1.position.set(0, 0.6, -0.6);
-    attachOutline(c1, 0.035, 0x052e03);
-    crestCurve.add(c1);
+    c1.position.set(0, 0.55, -0.6);
+    crestGroup.add(c1);
 
-    const c2Geom = new THREE.ConeGeometry(0.2, 1.2, 5);
+    // Crest neon stripes
+    for (let cs = 0; cs < 3; cs++) {
+      const stripeGeom = new THREE.CylinderGeometry(0.26, 0.3, 0.12, 7);
+      stripeGeom.rotateX(-Math.PI / 2.8);
+      const stripe = new THREE.Mesh(stripeGeom, crestStripeMat);
+      stripe.position.set(0, 0.35 + cs * 0.35, -0.4 - cs * 0.35);
+      crestGroup.add(stripe);
+    }
+
+    // Crest tapered horn tip
+    const c2Geom = new THREE.ConeGeometry(0.22, 1.4, 6);
     c2Geom.rotateX(-Math.PI / 2.5);
-    const c2 = new THREE.Mesh(c2Geom, crestTipMat);
-    c2.position.set(0, 1.3, -1.6);
-    attachOutline(c2, 0.035, 0x362b02);
-    crestCurve.add(c2);
+    const c2 = new THREE.Mesh(c2Geom, crestStripeMat);
+    c2.position.set(0, 1.25, -1.6);
+    crestGroup.add(c2);
 
-    this.limbs.head.add(crestCurve);
+    this.limbs.head.add(crestGroup);
 
-    // Eyes
-    const eyeGeom = new THREE.SphereGeometry(0.1, 4, 4);
-    const eyeL = new THREE.Mesh(eyeGeom, eyeMat);
-    eyeL.position.set(0.38, 0.15, 0.2);
-    const eyeR = new THREE.Mesh(eyeGeom, eyeMat);
-    eyeR.position.set(-0.38, 0.15, 0.2);
-    this.limbs.head.add(eyeL, eyeR);
-
-    // 3. Tail
+    // 4. Broad S-Swinging Tail
     this.limbs.tail = new THREE.Group();
-    this.limbs.tail.position.set(0, 0.2, -1.5);
+    this.limbs.tail.position.set(0, 0.25, -1.7);
     this.limbs.body.add(this.limbs.tail);
 
-    const tail1Geom = new THREE.CylinderGeometry(0.5, 0.8, 1.8, 6);
-    tail1Geom.rotateX(-Math.PI / 2);
-    tail1Geom.translate(0, 0, -0.9);
-    const tail1 = new THREE.Mesh(tail1Geom, skinMat);
-    attachOutline(tail1, 0.045, 0x07140e);
-    this.limbs.tail.add(tail1);
+    const t1Geom = new THREE.CylinderGeometry(0.65, 1.05, 1.6, 7);
+    t1Geom.rotateX(-Math.PI / 2);
+    t1Geom.translate(0, 0, -0.8);
+    const t1 = new THREE.Mesh(t1Geom, skinMat);
+    this.limbs.tail.add(t1);
+
+    this.limbs.tailMid = new THREE.Group();
+    this.limbs.tailMid.position.set(0, 0, -1.6);
+    this.limbs.tail.add(this.limbs.tailMid);
+
+    const t2Geom = new THREE.CylinderGeometry(0.4, 0.65, 1.6, 6);
+    t2Geom.rotateX(-Math.PI / 2);
+    t2Geom.translate(0, 0, -0.8);
+    const t2 = new THREE.Mesh(t2Geom, skinMat);
+    this.limbs.tailMid.add(t2);
 
     this.limbs.tailTip = new THREE.Group();
-    this.limbs.tailTip.position.set(0, 0, -1.8);
-    this.limbs.tail.add(this.limbs.tailTip);
+    this.limbs.tailTip.position.set(0, 0, -1.6);
+    this.limbs.tailMid.add(this.limbs.tailTip);
 
-    const tail2Geom = new THREE.ConeGeometry(0.3, 1.8, 5);
-    tail2Geom.rotateX(-Math.PI / 2);
-    tail2Geom.translate(0, 0, -0.9);
-    const tail2 = new THREE.Mesh(tail2Geom, skinMat);
-    attachOutline(tail2, 0.04, 0x07140e);
-    this.limbs.tailTip.add(tail2);
+    const t3Geom = new THREE.ConeGeometry(0.4, 1.8, 5);
+    t3Geom.rotateX(-Math.PI / 2);
+    t3Geom.translate(0, 0, -0.9);
+    const t3 = new THREE.Mesh(t3Geom, underbellyMat);
+    this.limbs.tailTip.add(t3);
 
-    // 4. Sturdy Quadrupedal / Bipedal Legs
+    // 5. Quadrupedal Sturdy Pillar Legs
     const createHindLeg = (isLeft) => {
       const legGroup = new THREE.Group();
-      legGroup.position.set(isLeft ? 0.9 : -0.9, 0.1, -0.6);
+      const xOff = isLeft ? 0.95 : -0.95;
+      legGroup.position.set(xOff, 0.1, -0.7);
 
-      const thigh = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.25, 1.2, 6), skinMat);
-      thigh.position.set(0, -0.5, 0);
-      attachOutline(thigh, 0.04, 0x07140e);
+      // Thigh
+      const thigh = new THREE.Mesh(new THREE.CylinderGeometry(0.38, 0.28, 1.2, 7), skinMat);
+      thigh.position.set(0, -0.45, 0);
       legGroup.add(thigh);
 
-      const shin = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.18, 1.1, 5), skinMat);
-      shin.position.set(0, -1.3, -0.1);
-      attachOutline(shin, 0.035, 0x07140e);
-      legGroup.add(shin);
+      // Shin
+      const shinGroup = new THREE.Group();
+      shinGroup.position.set(0, -0.95, -0.05);
+      legGroup.add(shinGroup);
 
-      const foot = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.2, 0.6), underbellyMat);
-      foot.position.set(0, -1.8, 0.1);
-      attachOutline(foot, 0.03, 0x07140e);
-      legGroup.add(foot);
+      const shin = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.2, 1.1, 6), skinMat);
+      shin.position.set(0, -0.45, 0);
+      shinGroup.add(shin);
 
-      return legGroup;
+      // Hoofed foot pad
+      const foot = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.22, 0.65), underbellyMat);
+      foot.position.set(0, -0.95, 0.1);
+      shinGroup.add(foot);
+
+      return { legGroup, shinGroup };
     };
 
-    this.limbs.leftLeg = createHindLeg(true);
-    this.limbs.rightLeg = createHindLeg(false);
+    const leftHind = createHindLeg(true);
+    const rightHind = createHindLeg(false);
+
+    this.limbs.leftLeg = leftHind.legGroup;
+    this.limbs.leftShin = leftHind.shinGroup;
+    this.limbs.rightLeg = rightHind.legGroup;
+    this.limbs.rightShin = rightHind.shinGroup;
     this.limbs.body.add(this.limbs.leftLeg, this.limbs.rightLeg);
 
-    // Front Legs / Arms
+    // Forelegs / Arms
     const createForeLeg = (isLeft) => {
       const armGroup = new THREE.Group();
-      armGroup.position.set(isLeft ? 0.75 : -0.75, -0.2, 0.9);
+      const xOff = isLeft ? 0.8 : -0.8;
+      armGroup.position.set(xOff, -0.15, 0.9);
 
-      const arm = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.15, 1.1, 5), skinMat);
+      const arm = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.18, 1.2, 6), skinMat);
       arm.position.set(0, -0.5, 0);
-      attachOutline(arm, 0.035, 0x07140e);
       armGroup.add(arm);
 
-      const paw = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.15, 0.4), underbellyMat);
-      paw.position.set(0, -1.1, 0.1);
-      attachOutline(paw, 0.03, 0x07140e);
+      const paw = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.18, 0.45), underbellyMat);
+      paw.position.set(0, -1.15, 0.08);
       armGroup.add(paw);
 
       return armGroup;
@@ -205,14 +270,14 @@ export class Herbivore extends Dinosaur {
     const distToPlayer = myPos.distanceTo(playerPos);
 
     if (this.isTamed) {
-      // Tamed Follower AI
+      // Tamed Loyal Follower AI
       this.state = 'TAMED_FOLLOW';
       this.currentSpeed = distToPlayer > 8.0 ? this.runSpeed : this.speed;
 
-      if (distToPlayer > 4.0) {
+      if (distToPlayer > 4.5) {
         this.isMoving = true;
         const targetAngle = Math.atan2(playerPos.x - myPos.x, playerPos.z - myPos.z);
-        this.group.rotation.y = THREE.MathUtils.lerp(this.group.rotation.y, targetAngle, delta * 3.0);
+        this.group.rotation.y = THREE.MathUtils.lerp(this.group.rotation.y, targetAngle, delta * 3.2);
 
         const forward = new THREE.Vector3(0, 0, 1).applyAxisAngle(new THREE.Vector3(0, 1, 0), this.group.rotation.y);
         myPos.addScaledVector(forward, this.currentSpeed * delta);
@@ -229,14 +294,14 @@ export class Herbivore extends Dinosaur {
         this.currentSpeed = this.speed * 0.7;
 
         if (this.stateTimer <= 0) {
-          // Pause to graze
-          if (Math.random() < 0.4) {
+          // Pause to graze peacefully
+          if (Math.random() < 0.45) {
             this.state = 'GRAZE';
-            this.stateTimer = 4.0;
+            this.stateTimer = 5.0;
             this.audio.playHerbivoreBellow();
           } else {
             this.targetAngle = Math.random() * Math.PI * 2;
-            this.stateTimer = 6.0 + Math.random() * 5.0;
+            this.stateTimer = 6.0 + Math.random() * 6.0;
           }
         }
 
@@ -248,15 +313,19 @@ export class Herbivore extends Dinosaur {
 
       case 'GRAZE': {
         this.isMoving = false;
-        // Dip head down towards ground
+        // Stoop head down to chew savanna grass
         if (this.limbs.neck) {
-          this.limbs.neck.rotation.x = Math.sin(this.stateTimer * 2.0) * 0.3 + 0.4;
+          this.limbs.neck.rotation.x = Math.sin(this.stateTimer * 2.5) * 0.2 + 0.45;
+        }
+        if (this.limbs.jaw) {
+          this.limbs.jaw.rotation.x = Math.abs(Math.sin(this.stateTimer * 6.0)) * 0.25;
         }
 
         if (this.stateTimer <= 0) {
           this.state = 'WANDER';
           this.stateTimer = 6.0;
           if (this.limbs.neck) this.limbs.neck.rotation.x = 0;
+          if (this.limbs.jaw) this.limbs.jaw.rotation.x = 0;
         }
         break;
       }
@@ -265,7 +334,7 @@ export class Herbivore extends Dinosaur {
         this.isMoving = true;
         this.currentSpeed = this.runSpeed;
 
-        // Run in opposite direction of attacker
+        // Flee away in panic
         const awayAngle = Math.atan2(myPos.x - playerPos.x, myPos.z - playerPos.z);
         this.group.rotation.y = THREE.MathUtils.lerp(this.group.rotation.y, awayAngle, delta * 4.0);
 
@@ -274,10 +343,11 @@ export class Herbivore extends Dinosaur {
 
         if (this.stateTimer <= 0) {
           this.state = 'WANDER';
-          this.stateTimer = 5.0;
+          this.stateTimer = 6.0;
         }
         break;
       }
     }
   }
 }
+

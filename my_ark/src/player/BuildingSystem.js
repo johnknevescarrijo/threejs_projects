@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { createCelMaterial, attachOutline } from '../shaders/CelShading.js';
+import { createCelMaterial } from '../shaders/CelShading.js';
 
 /**
  * BuildingSystem - Holographic structure preview, intelligent grid-snapping, and construction
@@ -37,9 +37,9 @@ export class BuildingSystem {
       side: THREE.DoubleSide
     });
 
-    this.woodMat = createCelMaterial({ color: 0x734822, flatShading: true });
-    this.plankMat = createCelMaterial({ color: 0x8f5c2c, flatShading: true });
-    this.stoneMat = createCelMaterial({ color: 0x64748b, flatShading: true });
+    this.woodMat = createCelMaterial({ color: 0x734822, hero: true });
+    this.plankMat = createCelMaterial({ color: 0x8f5c2c, hero: true });
+    this.stoneMat = createCelMaterial({ color: 0x64748b, hero: true });
   }
 
   // Structure Mesh Builders
@@ -54,13 +54,11 @@ export class BuildingSystem {
     if (!isHologram) {
       mesh.castShadow = true;
       mesh.receiveShadow = true;
-      attachOutline(mesh, 0.04, 0x1f1105);
 
       // Wood plank details
       for (let p = 0; p < 4; p++) {
         const plank = new THREE.Mesh(new THREE.BoxGeometry(0.65, 0.05, 2.9), this.plankMat);
         plank.position.set(-1.05 + p * 0.7, 0.42, 0);
-        attachOutline(plank, 0.02, 0x1f1105);
         group.add(plank);
       }
     }
@@ -79,14 +77,12 @@ export class BuildingSystem {
     if (!isHologram) {
       mesh.castShadow = true;
       mesh.receiveShadow = true;
-      attachOutline(mesh, 0.04, 0x1f1105);
 
       // Horizontal logs
       for (let l = 0; l < 4; l++) {
-        const log = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.12, 2.95, 5), this.plankMat);
+        const log = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.12, 2.95, 6), this.plankMat);
         log.rotation.z = Math.PI / 2;
         log.position.set(0, 0.4 + l * 0.65, 0);
-        attachOutline(log, 0.02, 0x1f1105);
         group.add(log);
       }
     }
@@ -104,7 +100,6 @@ export class BuildingSystem {
     if (!isHologram) {
       mesh.castShadow = true;
       mesh.receiveShadow = true;
-      attachOutline(mesh, 0.04, 0x1f1105);
     }
     group.userData.structureType = 'ceiling';
     return group;
@@ -114,20 +109,25 @@ export class BuildingSystem {
     const group = new THREE.Group();
     const mat = isHologram ? this.hologramValidMat : this.woodMat;
     
-    // Frame
+    // Door Frame
     const frame = new THREE.Mesh(new THREE.BoxGeometry(3.0, 2.8, 0.3), mat);
     frame.position.y = 1.4;
     group.add(frame);
 
-    // Opening cutout / door
-    const door = new THREE.Mesh(new THREE.BoxGeometry(1.2, 2.2, 0.2), this.plankMat);
-    door.position.set(0, 1.1, 0.05);
-    group.add(door);
+    // Swiveling Door Panel
+    const doorPivot = new THREE.Group();
+    doorPivot.position.set(-0.6, 0, 0);
+    group.add(doorPivot);
+
+    const door = new THREE.Mesh(new THREE.BoxGeometry(1.2, 2.2, 0.18), isHologram ? this.hologramValidMat : this.plankMat);
+    door.position.set(0.6, 1.1, 0.05);
+    doorPivot.add(door);
+    group.userData.doorPivot = doorPivot;
+    group.userData.isOpen = false;
 
     if (!isHologram) {
       frame.castShadow = true;
-      attachOutline(frame, 0.04, 0x1f1105);
-      attachOutline(door, 0.03, 0x1f1105);
+      door.castShadow = true;
     }
     group.userData.structureType = 'door';
     return group;
@@ -142,7 +142,6 @@ export class BuildingSystem {
       const angle = (r / 7) * Math.PI * 2;
       const rock = new THREE.Mesh(new THREE.DodecahedronGeometry(0.25, 0), mat);
       rock.position.set(Math.cos(angle) * 0.65, 0.15, Math.sin(angle) * 0.65);
-      if (!isHologram) attachOutline(rock, 0.02, 0x11161d);
       group.add(rock);
     }
 
@@ -153,22 +152,18 @@ export class BuildingSystem {
       log.rotation.z = Math.PI / 3;
       log.rotation.y = angle;
       log.position.set(0, 0.25, 0);
-      if (!isHologram) attachOutline(log, 0.02, 0x1f1105);
       group.add(log);
     }
 
     if (!isHologram) {
-      // Fire flame
-      const flame = new THREE.Mesh(
-        new THREE.ConeGeometry(0.2, 0.6, 5),
-        new THREE.MeshBasicMaterial({ color: 0xff6600 })
-      );
-      flame.position.y = 0.45;
-      attachOutline(flame, 0.02, 0x4a1800);
+      // Stylized Cel Flame
+      const flameMat = createCelMaterial({ color: 0xff7700, emissive: 0xff4400, hero: true });
+      const flame = new THREE.Mesh(new THREE.ConeGeometry(0.22, 0.65, 5), flameMat);
+      flame.position.y = 0.48;
       group.add(flame);
 
-      const light = new THREE.PointLight(0xff7722, 2.0, 14);
-      light.position.y = 0.6;
+      const light = new THREE.PointLight(0xff9922, 3.0, 16, 1.5);
+      light.position.y = 0.65;
       group.add(light);
     }
 

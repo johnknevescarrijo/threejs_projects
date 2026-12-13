@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { createToonWaterMaterial, createOutlineMaterial } from '../shaders/CelShading.js';
+import { createCelMaterial, createToonWaterMaterial, createOutlineMaterial } from '../shaders/CelShading.js';
 import { BiomeManager } from './BiomeManager.js';
 
 // Self-contained fast 2D Noise Generator (Permutation-based Simplex-like Noise)
@@ -177,22 +177,16 @@ export class Terrain {
     geometry.setAttribute('color', new THREE.BufferAttribute(colors, 3));
     geometry.computeVertexNormals();
 
-    const terrainMaterial = new THREE.MeshStandardMaterial({
+    const terrainMaterial = createCelMaterial({
       vertexColors: true,
-      flatShading: true,
-      roughness: 0.85,
-      metalness: 0.05
+      rimIntensity: 0.25,
+      rimColor: 0xffffff
     });
 
     this.mesh = new THREE.Mesh(geometry, terrainMaterial);
     this.mesh.receiveShadow = true;
     this.mesh.castShadow = false;
     this.scene.add(this.mesh);
-
-    // Terrain outline mesh for stylized ink edge silhouettes
-    const outlineMat = createOutlineMaterial(0.045, 0x050608);
-    const terrainOutline = new THREE.Mesh(geometry, outlineMat);
-    this.mesh.add(terrainOutline);
   }
 
   initWater() {

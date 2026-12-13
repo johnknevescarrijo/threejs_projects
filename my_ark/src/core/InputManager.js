@@ -1,10 +1,13 @@
 /**
  * InputManager - Handles keyboard inputs, mouse movements and Pointer Lock.
+ * Supports both locked pointer and free drag-to-look fallback for environments where
+ * Pointer Lock is restricted by localhost / iframe policies.
  */
 
 export class InputManager {
   constructor(domElement) {
     this.domElement = domElement || document.body;
+    this.canvasElement = null;
     this.keys = {};
     this.justPressed = {};
     this.mouseButtons = {};
@@ -12,6 +15,11 @@ export class InputManager {
     
     this.mouseDeltaX = 0;
     this.mouseDeltaY = 0;
+    this.lastMouseX = 0;
+    this.lastMouseY = 0;
+    this.hasLastMouse = false;
+    this.isDragging = false;
+
     this.isPointerLocked = false;
     this.sensitivity = 0.0022;
 
@@ -19,6 +27,10 @@ export class InputManager {
     this.onKeyPressCallbacks = {};
 
     this.setupListeners();
+  }
+
+  setCanvas(canvas) {
+    this.canvasElement = canvas;
   }
 
   setupListeners() {
@@ -33,6 +45,11 @@ export class InputManager {
       }
       this.keys[code] = true;
 
+      // Toggle pointer lock with [L]
+      if (code === 'KeyL') {
+        this.toggleLock();
+      }
+
       // Prevent default browser scrolling on Space and tab navigation
       if (['Space', 'Tab', 'Digit1', 'Digit2', 'Digit3', 'Digit4', 'Digit5', 'Digit6'].includes(code)) {
         e.preventDefault();
@@ -43,47 +60,108 @@ export class InputManager {
       this.keys[e.code] = false;
     });
 
-    // Mouse button listeners
+    // Mouse button listeners - works even if pointer lock is not active!
     window.addEventListener('mousedown', (e) => {
-      if (!this.isPointerLocked) return;
+      // Ignore if clicking on interactive UI modals
+      if (e.target.closest('#inventory-modal') || e.target.closest('#help-modal') || e.target.closest('#start-overlay') || e.target.closest('button')) {
+        return;
+      }
+
+      this.isDragging = true;
+      this.lastMouseX = e.clientX;
+      this.lastMouseY = e.clientY;
+      this.hasLastMouse = true;
+
       if (!this.mouseButtons[e.button]) {
         this.mouseJustPressed[e.button] = true;
       }
       this.mouseButtons[e.button] = true;
+
+      // Try to request pointer lock on left click if not locked
+      if (!this.isPointerLocked && e.button === 0 && !e.target.closest('.ui-interactive')) {
+        this.requestLock();
+      }
     });
 
     window.addEventListener('mouseup', (e) => {
       this.mouseButtons[e.button] = false;
-    });
-
-    // Mouse move
-    window.addEventListener('mousemove', (e) => {
-      if (!this.isPointerLocked) return;
-      this.mouseDeltaX += e.movementX;
-      this.mouseDeltaY += e.movementY;
-    });
-
-    // Pointer Lock change
-    document.addEventListener('pointerlockchange', () => {
-      this.isPointerLocked = document.pointerLockElement === this.domElement;
-      this.onLockChangeCallbacks.forEach(cb => cb(this.isPointerLocked));
-    });
-
-    // Request pointer lock on click if not locked and not clicking UI
-    this.domElement.addEventListener('click', (e) => {
-      if (!this.isPointerLocked && !e.target.closest('.ui-interactive')) {
-        this.requestLock();
+      if (!this.mouseButtons[0] && !this.mouseButtons[2]) {
+        this.isDragging = false;
       }
+    });
+
+    // Mouse move - seamlessly works with Pointer Lock OR free movement/drag
+    window.addEventListener('mousemove', (e) => {
+      if (this.isPointerLocked) {
+        // True Pointer Lock movement
+        this.mouseDeltaX += e.movementX || 0;
+        this.mouseDeltaY += e.movementY || 0;
+      } else {
+        // Fallback: If dragging or moving across canvas when not locked
+        if (this.hasLastMouse) {
+          const dx = e.movementX !== undefined && Math.abs(e.movementX) < 120 ? e.movementX : (e.clientX - this.lastMouseX);
+          const dy = e.movementY !== undefined && Math.abs(e.movementY) < 120 ? e.movementY : (e.clientY - this.lastMouseY);
+          
+          // If dragging with mouse button held or over canvas
+          if (this.isDragging) {
+            this.mouseDeltaX += dx;
+            this.mouseDeltaY += dy;
+          }
+        }
+        this.lastMouseX = e.clientX;
+        this.lastMouseY = e.clientY;
+        this.hasLastMouse = true;
+      }
+    });
+
+    // Pointer Lock state changes
+    const onPointerLockChange = () => {
+      this.isPointerLocked = !!document.pointerLockElement;
+      this.onLockChangeCallbacks.forEach(cb => cb(this.isPointerLocked));
+    };
+
+    document.addEventListener('pointerlockchange', onPointerLockChange);
+    document.addEventListener('mozpointerlockchange', onPointerLockChange);
+    document.addEventListener('webkitpointerlockchange', onPointerLockChange);
+
+    document.addEventListener('pointerlockerror', (err) => {
+      console.warn('Pointer lock could not be acquired (falling back to drag-to-look mode):', err);
+      this.isPointerLocked = false;
     });
   }
 
   requestLock() {
-    this.domElement.requestPointerLock();
+    try {
+      const target = this.canvasElement || document.querySelector('canvas') || this.domElement;
+      if (!target || !target.requestPointerLock) return;
+
+      const promise = target.requestPointerLock();
+      if (promise && promise.catch) {
+        promise.catch((err) => {
+          // Graceful fallback: user can still play by dragging mouse
+          console.warn('Pointer lock request ignored or rejected by browser:', err.message || err);
+        });
+      }
+    } catch (e) {
+      console.warn('Pointer lock request failed:', e);
+    }
   }
 
   exitLock() {
-    if (document.exitPointerLock) {
-      document.exitPointerLock();
+    try {
+      if (document.exitPointerLock) {
+        document.exitPointerLock();
+      }
+    } catch (e) {
+      console.warn('Exit pointer lock error:', e);
+    }
+  }
+
+  toggleLock() {
+    if (this.isPointerLocked) {
+      this.exitLock();
+    } else {
+      this.requestLock();
     }
   }
 
@@ -142,3 +220,4 @@ export class InputManager {
     this.mouseDeltaY = 0;
   }
 }
+

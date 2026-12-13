@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { createCelMaterial, attachOutline } from '../shaders/CelShading.js';
+import { createCelMaterial } from '../shaders/CelShading.js';
 
 /**
  * SkyDome - Stylized cel-shaded sky with puffy rounded 3D clouds, Sun/Moon discs, and Stars.
@@ -62,9 +62,9 @@ export class SkyDome {
 
   initPuffyClouds() {
     const cloudMat = createCelMaterial({
-      color: 0xffffff,
+      color: 0xf8fafc,
       roughness: 0.9,
-      flatShading: true
+      hero: false
     });
 
     const cloudCount = 14;
@@ -72,7 +72,7 @@ export class SkyDome {
       const cloud = new THREE.Group();
       const puffCount = 5 + Math.floor(Math.random() * 4);
 
-      // Assemble puffy cloud from low-poly overlapping spheres
+      // Assemble puffy cloud from overlapping low-poly rounded spheres
       for (let p = 0; p < puffCount; p++) {
         const radius = 6 + Math.random() * 8;
         const geom = new THREE.IcosahedronGeometry(radius, 2);
@@ -84,7 +84,6 @@ export class SkyDome {
           (Math.random() - 0.5) * 8
         );
         puff.scale.set(1.2, 0.8, 1.0);
-        attachOutline(puff, 0.04, 0x1a243b);
         cloud.add(puff);
       }
 
@@ -107,24 +106,22 @@ export class SkyDome {
   }
 
   initSunAndMoon() {
-    // Stylized Flat Sun Disc
-    const sunGeom = new THREE.CircleGeometry(16, 24);
+    // Stylized Flat Sun Disc with bright gold glow
+    const sunGeom = new THREE.CircleGeometry(18, 28);
     const sunMat = new THREE.MeshBasicMaterial({
-      color: 0xffea78,
+      color: 0xffe066,
       side: THREE.DoubleSide
     });
     this.sunDisc = new THREE.Mesh(sunGeom, sunMat);
-    attachOutline(this.sunDisc, 0.05, 0xd47200);
     this.scene.add(this.sunDisc);
 
     // Stylized Moon Disc
-    const moonGeom = new THREE.CircleGeometry(12, 24);
+    const moonGeom = new THREE.CircleGeometry(14, 28);
     const moonMat = new THREE.MeshBasicMaterial({
-      color: 0xe2e8f0,
+      color: 0xe0e7ff,
       side: THREE.DoubleSide
     });
     this.moonDisc = new THREE.Mesh(moonGeom, moonMat);
-    attachOutline(this.moonDisc, 0.05, 0x24324f);
     this.scene.add(this.moonDisc);
   }
 

@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 
 /**
- * Engine - Three.js WebGL Rendering Pipeline Setup
+ * Engine - High performance Three.js WebGL Rendering Pipeline
  */
 
 export class Engine {
@@ -10,7 +10,7 @@ export class Engine {
 
     // 1. Scene
     this.scene = new THREE.Scene();
-    this.scene.background = new THREE.Color(0xa0d2f7);
+    this.scene.background = new THREE.Color(0x7ec0ee);
 
     // 2. Camera
     this.camera = new THREE.PerspectiveCamera(
@@ -30,7 +30,7 @@ export class Engine {
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = 1.05;
+    this.renderer.toneMappingExposure = 1.1;
 
     this.container.appendChild(this.renderer.domElement);
 
@@ -39,9 +39,13 @@ export class Engine {
 
   setupResize() {
     window.addEventListener('resize', () => {
-      this.camera.aspect = window.innerWidth / window.innerHeight;
+      const width = window.innerWidth;
+      const height = window.innerHeight;
+
+      this.camera.aspect = width / height;
       this.camera.updateProjectionMatrix();
-      this.renderer.setSize(window.innerWidth, window.innerHeight);
+
+      this.renderer.setSize(width, height);
       this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
     });
   }
@@ -50,3 +54,5 @@ export class Engine {
     this.renderer.render(this.scene, this.camera);
   }
 }
+
+

@@ -70,17 +70,35 @@ export class Dinosaur {
 
   // Common limb articulation animation
   animateLimbs(delta) {
+    if (this.state === 'DEAD') {
+      return;
+    }
+
+    if (this.hitStun > 0) {
+      this.hitStun -= delta;
+      if (this.limbs.body) {
+        this.limbs.body.rotation.x = -0.2;
+      }
+      return;
+    }
+
     this.animTime += delta * (this.isMoving ? (this.state === 'CHASE' || this.state === 'FLEE' ? 12 : 6) : 2.5);
 
     const isRunning = this.state === 'CHASE' || this.state === 'FLEE' || (this.isRidden && this.currentSpeed > this.speed * 1.2);
-    const gaitSpeed = isRunning ? 10.0 : 5.0;
-    const strideAmount = isRunning ? 0.65 : 0.35;
+    const gaitSpeed = isRunning ? 9.5 : 5.0;
+    const strideAmount = isRunning ? 0.6 : 0.32;
 
-    // 1. Walking / Running Leg Swing
+    // 1. Walking / Running Leg Swing with knee flexion
     if (this.isMoving && this.limbs.leftLeg && this.limbs.rightLeg) {
       const legCycle = Math.sin(this.animTime * gaitSpeed);
       this.limbs.leftLeg.rotation.x = legCycle * strideAmount;
       this.limbs.rightLeg.rotation.x = -legCycle * strideAmount;
+
+      // Knee / shin counter-flexion
+      if (this.limbs.leftShin && this.limbs.rightShin) {
+        this.limbs.leftShin.rotation.x = Math.max(0, -legCycle * 0.45);
+        this.limbs.rightShin.rotation.x = Math.max(0, legCycle * 0.45);
+      }
 
       // Arm counter swing
       if (this.limbs.leftArm && this.limbs.rightArm) {
@@ -90,30 +108,38 @@ export class Dinosaur {
 
       // Body vertical gait bounce
       if (this.limbs.body) {
-        this.limbs.body.position.y = (this.baseBodyY || 1.2) + Math.abs(Math.sin(this.animTime * gaitSpeed)) * (isRunning ? 0.2 : 0.08);
+        this.limbs.body.position.y = (this.baseBodyY || 1.2) + Math.abs(Math.sin(this.animTime * gaitSpeed)) * (isRunning ? 0.18 : 0.08);
+        this.limbs.body.rotation.z = Math.sin(this.animTime * gaitSpeed * 0.5) * (isRunning ? 0.06 : 0.03);
       }
     } else {
       // Idle Breathing
       const breath = Math.sin(this.animTime * 2.0) * 0.04;
       if (this.limbs.leftLeg) this.limbs.leftLeg.rotation.x = 0;
       if (this.limbs.rightLeg) this.limbs.rightLeg.rotation.x = 0;
+      if (this.limbs.leftShin) this.limbs.leftShin.rotation.x = 0;
+      if (this.limbs.rightShin) this.limbs.rightShin.rotation.x = 0;
       if (this.limbs.body) {
         this.limbs.body.position.y = (this.baseBodyY || 1.2) + breath;
+        this.limbs.body.rotation.z = 0;
+        this.limbs.body.rotation.x = 0;
       }
     }
 
-    // 2. Tail Counter-Balance Sway
+    // 2. Multi-segment Tail Counter-Balance Sway (fluid S-curve)
     if (this.limbs.tail) {
-      const tailSway = Math.sin(this.animTime * (this.isMoving ? 4.0 : 1.5)) * (this.isMoving ? 0.25 : 0.08);
+      const tailSway = Math.sin(this.animTime * (this.isMoving ? 4.0 : 1.5)) * (this.isMoving ? 0.22 : 0.08);
       this.limbs.tail.rotation.y = tailSway;
+      if (this.limbs.tailMid) {
+        this.limbs.tailMid.rotation.y = Math.sin(this.animTime * (this.isMoving ? 4.0 : 1.5) - 0.4) * 0.25;
+      }
       if (this.limbs.tailTip) {
-        this.limbs.tailTip.rotation.y = tailSway * 1.5;
+        this.limbs.tailTip.rotation.y = Math.sin(this.animTime * (this.isMoving ? 4.0 : 1.5) - 0.8) * 0.35;
       }
     }
 
     // 3. Head & Neck look / glance
     if (this.limbs.head && !this.isAttacking) {
-      const headSway = Math.sin(this.animTime * 1.8) * 0.05;
+      const headSway = Math.sin(this.animTime * 1.8) * 0.06;
       this.limbs.head.rotation.y = headSway;
     }
 
@@ -124,7 +150,7 @@ export class Dinosaur {
       
       if (this.limbs.neck) this.limbs.neck.rotation.x = -attackPhase * 0.4;
       if (this.limbs.head) this.limbs.head.rotation.x = attackPhase * 0.6;
-      if (this.limbs.jaw) this.limbs.jaw.rotation.x = attackPhase * 0.7;
+      if (this.limbs.jaw) this.limbs.jaw.rotation.x = attackPhase * 0.75;
 
       if (this.attackAnimProgress >= 1.0) {
         this.isAttacking = false;
@@ -137,11 +163,12 @@ export class Dinosaur {
   // Take Damage from player or other dino
   takeDamage(amount, attacker = null) {
     this.hp -= amount;
+    this.hitStun = 0.22;
     this.particles.spawnHitStar(this.group.position.clone().add(new THREE.Vector3(0, 1.5, 0)), amount > 25);
     this.audio.playHitImpact();
 
     if (this.hp <= 0) {
-      this.die();
+      this.die(attacker);
       return true;
     }
 
@@ -179,13 +206,30 @@ export class Dinosaur {
     return false;
   }
 
-  die() {
+  die(killer = null) {
     this.state = 'DEAD';
-    this.particles.spawnDustPuff(this.group.position, 1.5);
-    // Yield raw meat to player if nearby
-    setTimeout(() => {
-      this.scene.remove(this.group);
-    }, 500);
+    this.particles.spawnDustPuff(this.group.position, 1.8);
+    
+    // Give meat & hide to player if killer
+    if (killer && killer.inventory) {
+      killer.inventory.addItem('raw_meat', this.species === 'apex' ? 8 : (this.species === 'herbivore' ? 5 : 3));
+      killer.inventory.addItem('fiber', 6);
+      if (killer.notifications) {
+        killer.notifications.show(`💀 ${this.name} derrotado! +Carne Crua coletada.`, 'loot');
+      }
+    }
+
+    // Dramatic topple fall
+    let deathTime = 0;
+    const initialRotZ = this.group.rotation.z;
+    const interval = setInterval(() => {
+      deathTime += 0.05;
+      this.group.rotation.z = THREE.MathUtils.lerp(initialRotZ, Math.PI / 2.2, Math.min(1.0, deathTime * 2.5));
+      if (deathTime >= 1.5) {
+        clearInterval(interval);
+        this.scene.remove(this.group);
+      }
+    }, 50);
   }
 
   // Base update loop
@@ -200,10 +244,15 @@ export class Dinosaur {
       this.updateAI(delta, player);
     }
 
-    // Ground snapping
+    // Ground snapping & slope tilting
     const currentPos = this.group.position;
     const terrainH = this.terrain.getHeight(currentPos.x, currentPos.z);
     currentPos.y = terrainH;
+
+    const normal = this.terrain.getNormal(currentPos.x, currentPos.z);
+    // Smooth tilt along slope
+    this.group.rotation.x = THREE.MathUtils.lerp(this.group.rotation.x, -normal.z * 0.4, delta * 4.0);
+    this.group.rotation.z = THREE.MathUtils.lerp(this.group.rotation.z, normal.x * 0.4, delta * 4.0);
 
     this.animateLimbs(delta);
   }

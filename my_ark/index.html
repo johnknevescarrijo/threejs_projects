@@ -321,7 +321,8 @@
     #start-overlay.hidden {
       opacity: 0;
       visibility: hidden;
-      pointer-events: none;
+      pointer-events: none !important;
+      display: none !important;
     }
 
     .start-card {
@@ -620,6 +621,7 @@
       <div class="hud-badge-group">
         <div id="hud-biome-display" class="hud-pill-badge">📍 Costa Tropical</div>
         <div id="hud-time-display" class="hud-pill-badge">⏰ 08:00 ☀️</div>
+        <div id="hud-pointer-mode" class="hud-pill-badge" style="cursor: pointer; pointer-events: auto; user-select: none;" title="Pressione L ou clique para travar/destravar mira">🎮 Mira: [L] Alternar</div>
       </div>
       
       <!-- Minimap Circular Radar -->
@@ -701,10 +703,12 @@
         <div><span class="ctrl-key">E</span> Interagir / Domesticar / Montar</div>
         <div><span class="ctrl-key">TAB / I</span> Inventário & Criação (Crafting)</div>
         <div><span class="ctrl-key">1 - 6</span> Selecionar Item da Barra</div>
+        <div><span class="ctrl-key">L</span> Travar / Destravar Mira</div>
+        <div><span class="ctrl-key">MOUSE</span> Olhar / Arrastar Câmera</div>
         <div><span class="ctrl-key">H</span> Guia de Ajuda</div>
       </div>
 
-      <button id="start-btn" class="btn-primary">JOGAR AGORA</button>
+      <button id="start-btn" class="btn-primary" onclick="if(window.game&&window.game.startGame){window.game.startGame();}else{window._pendingStart=true;const o=document.getElementById('start-overlay');if(o){o.classList.add('hidden');o.style.display='none';o.style.pointerEvents='none';}}">JOGAR AGORA</button>
     </div>
   </div>
 

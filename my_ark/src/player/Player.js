@@ -284,12 +284,11 @@ export class Player {
     }
 
     if (closestProp) {
-      const yields = this.flora.hitProp(closestProp, toolType);
+      const yields = this.flora.hitProp(closestProp, toolType, rayDir);
       if (yields) {
         for (const [resId, count] of Object.entries(yields)) {
           this.inventory.addItem(resId, count);
           if (this.notifications) {
-            const itemDef = this.inventory.slots[resId] || { name: resId, icon: '+' };
             this.notifications.show(`+${count} ${resId}`, 'loot');
           }
         }
@@ -319,11 +318,11 @@ export class Player {
         const hasBerries = this.inventory.getItemCount('berry_purple') > 0 || this.inventory.getItemCount('berry_red') > 0;
         if (hasBerries) {
           const berryId = this.inventory.getItemCount('berry_purple') > 0 ? 'berry_purple' : 'berry_red';
-          this.inventory.removeItem(berryId, 5);
+          this.inventory.removeItem(berryId, 4);
           const isDone = dino.feedBerry(34);
           if (isDone) {
             if (this.notifications) {
-              this.notifications.show(`🦕 Parabéns! Você domesticou um ${dino.name}! [E] para montar`, 'tame');
+              this.notifications.show(`🦕 Parabéns! Você domesticou um ${dino.name}! [E] para montar e cavalgar`, 'tame');
             }
           } else {
             if (this.notifications) {
@@ -332,14 +331,36 @@ export class Player {
           }
         } else {
           if (this.notifications) {
-            this.notifications.show('Precisa de Bagas (Mejoberry/Amarberry) para domesticar!', 'alert');
+            this.notifications.show('Precisa de Bagas (Mejoberry ou Amarberry) para domesticar!', 'alert');
           }
         }
         return;
       }
     }
 
-    // 2. Check Bush Harvest
+    // 2. Check Campfire Cooking Interaction
+    for (const struct of this.building.structures) {
+      if (struct.userData.structureType === 'campfire') {
+        if (struct.position.distanceTo(rayOrigin) < 3.8) {
+          if (this.inventory.getItemCount('raw_meat') > 0) {
+            this.inventory.removeItem('raw_meat', 1);
+            this.inventory.addItem('cooked_meat', 1);
+            this.audio.playHarvestBush();
+            this.particles.spawnFoliage(struct.position.clone().add(new THREE.Vector3(0, 0.5, 0)), 6);
+            if (this.notifications) {
+              this.notifications.show('🍖 Carne Assada pronta na Fogueira! (+45 Fome, +20 Vida)', 'food');
+            }
+          } else {
+            if (this.notifications) {
+              this.notifications.show('Fogueira acesa! Colete Carne Crua caçando dinossauros para assar.', 'info');
+            }
+          }
+          return;
+        }
+      }
+    }
+
+    // 3. Check Bush Harvest
     for (const prop of this.flora.props) {
       if (prop.userData.type === 'bush' && prop.userData.isAlive) {
         if (prop.position.distanceTo(rayOrigin) < 3.5) {
@@ -356,13 +377,25 @@ export class Player {
         }
       }
     }
+
+    // 4. Drink Water if standing in ocean or near water shore
+    const groundH = this.terrain.getHeight(this.position.x, this.position.z);
+    if (groundH < 1.8 && this.thirst < 90) {
+      this.thirst = Math.min(this.maxThirst, this.thirst + 40);
+      this.audio.playHarvestBush();
+      if (this.notifications) {
+        this.notifications.show('💧 Bebeu água fresca da praia! Sede saciada.', 'food');
+      }
+      return;
+    }
   }
 
   mount(dino) {
     this.mountedDino = dino;
     dino.isRidden = true;
+    this.viewModel.root.visible = false; // Hide first person hands while in third person mount
     if (this.notifications) {
-      this.notifications.show(`🦖 Montado no ${dino.name}! Use WASD para cavalgar, [E] para desmontar`, 'mount');
+      this.notifications.show(`🦖 Cavalgando ${dino.name}! Use WASD para mover, SHIFT para galopar, [E] para desmontar`, 'mount');
     }
   }
 
@@ -371,6 +404,7 @@ export class Player {
     this.position.copy(this.mountedDino.group.position).add(new THREE.Vector3(1.5, 1.0, 0));
     this.mountedDino.isRidden = false;
     this.mountedDino = null;
+    this.viewModel.root.visible = true; // Restore first person hands
     if (this.notifications) {
       this.notifications.show('Desmontou do dinossauro.', 'info');
     }
@@ -381,19 +415,24 @@ export class Player {
     const move = input.getMovementVector();
     const isSprinting = input.isKeyDown('ShiftLeft');
 
-    dino.currentSpeed = isSprinting ? dino.runSpeed * 1.3 : dino.speed * 1.2;
+    dino.currentSpeed = isSprinting ? dino.runSpeed * 1.35 : dino.speed * 1.25;
 
     if (move.forward !== 0 || move.right !== 0) {
       dino.isMoving = true;
       dino.group.rotation.y = this.cameraYaw;
       const forward = new THREE.Vector3(0, 0, 1).applyAxisAngle(new THREE.Vector3(0, 1, 0), this.cameraYaw);
       dino.group.position.addScaledVector(forward, move.forward * dino.currentSpeed * delta);
+
+      // Gallop dust puffs
+      if (isSprinting && Math.random() < 0.35) {
+        this.particles.spawnDustPuff(dino.group.position, 1.4);
+      }
     } else {
       dino.isMoving = false;
     }
 
-    // Snap player position to dino back saddle
-    this.position.copy(dino.group.position).add(new THREE.Vector3(0, 2.4, 0));
+    // Keep player position synchronized
+    this.position.copy(dino.group.position);
 
     if (input.wasKeyJustPressed('KeyE') || input.wasKeyJustPressed('Space')) {
       this.dismount();
@@ -402,17 +441,17 @@ export class Player {
 
   update(delta) {
     // 1. Natural Stats Drain & Regeneration
-    this.hunger = Math.max(0, this.hunger - delta * 0.18);
-    this.thirst = Math.max(0, this.thirst - delta * 0.25);
+    this.hunger = Math.max(0, this.hunger - delta * 0.16);
+    this.thirst = Math.max(0, this.thirst - delta * 0.22);
 
     // Stamina Regeneration when not sprinting
     if (!this.isSprinting && this.stamina < this.maxStamina) {
-      this.stamina = Math.min(this.maxStamina, this.stamina + delta * 20.0);
+      this.stamina = Math.min(this.maxStamina, this.stamina + delta * 22.0);
     }
 
     // Health regeneration if well-fed and quenched
-    if (this.hunger > 60 && this.thirst > 60 && this.health < this.maxHealth) {
-      this.health = Math.min(this.maxHealth, this.health + delta * 3.0);
+    if (this.hunger > 50 && this.thirst > 50 && this.health < this.maxHealth) {
+      this.health = Math.min(this.maxHealth, this.health + delta * 3.5);
     }
 
     // Starvation / Dehydration damage
@@ -457,20 +496,32 @@ export class Player {
       this.screenShake = Math.max(0, this.screenShake - delta * 3.0);
     }
 
-    const shakeX = (Math.random() - 0.5) * this.screenShake * 0.1;
-    const shakeY = (Math.random() - 0.5) * this.screenShake * 0.1;
+    const shakeX = (Math.random() - 0.5) * this.screenShake * 0.12;
+    const shakeY = (Math.random() - 0.5) * this.screenShake * 0.12;
 
     // 5. Camera Transformation
-    this.camera.position.copy(this.position).add(this.bobOffset);
-    this.camera.position.x += shakeX;
-    this.camera.position.y += shakeY;
+    if (this.mountedDino) {
+      // Cinematic 3rd-Person Dynamic Riding Camera
+      const dinoPos = this.mountedDino.group.position;
+      const backOffset = new THREE.Vector3(0, 3.2, -4.6).applyAxisAngle(new THREE.Vector3(0, 1, 0), this.cameraYaw);
+      const targetCamPos = dinoPos.clone().add(backOffset);
+      this.camera.position.lerp(targetCamPos, delta * 12.0);
+      this.camera.position.x += shakeX;
+      this.camera.position.y += shakeY;
+      this.camera.lookAt(dinoPos.clone().add(new THREE.Vector3(0, 2.0, 0)));
+    } else {
+      // 1st Person Perspective
+      this.camera.position.copy(this.position).add(this.bobOffset);
+      this.camera.position.x += shakeX;
+      this.camera.position.y += shakeY;
 
-    this.camera.rotation.order = 'YXZ';
-    this.camera.rotation.y = this.cameraYaw;
-    this.camera.rotation.x = this.cameraPitch;
+      this.camera.rotation.order = 'YXZ';
+      this.camera.rotation.y = this.cameraYaw;
+      this.camera.rotation.x = this.cameraPitch;
+    }
 
     // 6. Dynamic FOV Kick on Sprint
-    this.targetFov = this.isSprinting ? 86 : 75;
+    this.targetFov = (this.isSprinting || (this.mountedDino && this.mountedDino.isMoving)) ? 86 : 75;
     this.camera.fov = THREE.MathUtils.lerp(this.camera.fov, this.targetFov, delta * 8.0);
     this.camera.updateProjectionMatrix();
 

@@ -29,7 +29,8 @@ class Game {
 
     // 1. Core Systems
     this.engine = new Engine(canvasContainer);
-    this.input = new InputManager(document.body);
+    this.input = new InputManager(canvasContainer);
+    this.input.setCanvas(this.engine.renderer.domElement);
     this.audio = new AudioManager();
     this.time = new TimeManager(this.engine.scene);
     this.particles = new ParticleSystem(this.engine.scene);
@@ -76,24 +77,54 @@ class Game {
     const startOverlay = document.getElementById('start-overlay');
     const startBtn = document.getElementById('start-btn');
 
-    const startGame = () => {
+    this.startGame = (e) => {
       if (this.isStarted) return;
+      if (e) {
+        try { e.preventDefault(); e.stopPropagation(); } catch (_) {}
+      }
       this.isStarted = true;
       this.audio.init();
-      this.input.requestLock();
 
+      // Dismiss start overlay completely so it cannot intercept clicks
       if (startOverlay) {
         startOverlay.classList.add('hidden');
+        startOverlay.style.display = 'none';
+        startOverlay.style.pointerEvents = 'none';
       }
 
-      this.notifications.show('Sobrevivência Pré-Histórica Iniciada! Colete recursos e cuidado com predadores.', 'info');
+      // Attempt pointer lock (if browser allows it), otherwise drag-to-look is active
+      this.input.requestLock();
+
+      this.notifications.show('🦕 Sobrevivência Pré-Histórica Iniciada! [W A S D] para mover, [L] para travar/destravar mira.', 'info');
     };
 
+    if (window._pendingStart) {
+      this.startGame();
+    }
+
     if (startBtn) {
-      startBtn.addEventListener('click', startGame);
+      startBtn.addEventListener('click', this.startGame);
+      startBtn.addEventListener('pointerdown', this.startGame);
     }
     if (startOverlay) {
-      startOverlay.addEventListener('click', startGame);
+      startOverlay.addEventListener('click', this.startGame);
+    }
+    window.addEventListener('keydown', (e) => {
+      if (!this.isStarted && (e.code === 'Enter' || e.code === 'Space' || e.code === 'KeyW')) {
+        this.startGame();
+      }
+    });
+
+    // Pointer Mode Badge on HUD
+    const pointerBadge = document.getElementById('hud-pointer-mode');
+    if (pointerBadge) {
+      pointerBadge.addEventListener('click', () => {
+        this.input.toggleLock();
+      });
+      this.input.onLockChange((isLocked) => {
+        pointerBadge.textContent = isLocked ? '🔒 Mira: Travada [L]' : '🔓 Mira: Livre / Arraste [L]';
+        pointerBadge.style.borderColor = isLocked ? '#22c55e' : '#f59e0b';
+      });
     }
   }
 
@@ -128,8 +159,12 @@ class Game {
     const delta = Math.min(this.clock.getDelta(), 0.1);
 
     if (this.isStarted) {
-      // 1. Process Player Input & Physics
-      if (this.input.isPointerLocked) {
+      // 1. Process Player Input & Physics (Runs as long as modals are closed, independent of pointer lock status)
+      const helpModal = document.getElementById('help-modal');
+      const isHelpOpen = helpModal && helpModal.classList.contains('active');
+      const isInvOpen = this.inventoryUI && this.inventoryUI.isOpen;
+
+      if (!isHelpOpen && !isInvOpen) {
         this.player.handleInput(this.input, delta);
       }
       this.player.update(delta);
@@ -156,7 +191,22 @@ class Game {
   }
 }
 
-// Instantiate game on window load
-window.addEventListener('DOMContentLoaded', () => {
-  window.game = new Game();
-});
+// Safely boot the game immediately or when DOM is ready
+function bootGame() {
+  if (window.game) return;
+  try {
+    console.log('Inicializando Sobrevivência Pré-Histórica...');
+    window.game = new Game();
+    console.log('Jogo inicializado com sucesso!');
+  } catch (err) {
+    console.error('Erro crítico ao inicializar o jogo:', err);
+  }
+}
+
+if (document.readyState === 'loading') {
+  document.addEventListener('DOMContentLoaded', bootGame);
+} else {
+  // DOM is already ready (standard in ES module scripts)
+  bootGame();
+}
+

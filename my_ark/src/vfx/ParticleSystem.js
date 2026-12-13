@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { createCelMaterial, attachOutline } from '../shaders/CelShading.js';
+import { createCelMaterial } from '../shaders/CelShading.js';
 
 /**
  * ParticleSystem - Flat, chunky comic/cel-shaded particles (Wood chips, Stone sparks, Foliage, Dust puffs).
@@ -13,17 +13,16 @@ export class ParticleSystem {
 
   // Spawn bursting wood chips
   spawnWoodChips(pos, count = 8) {
-    const chipMat = createCelMaterial({ color: 0x8a5229, flatShading: true });
+    const chipMat = createCelMaterial({ color: 0x8a5229, hero: false });
     for (let i = 0; i < count; i++) {
-      const geom = new THREE.BoxGeometry(0.12, 0.25, 0.05);
+      const geom = new THREE.BoxGeometry(0.14, 0.28, 0.06);
       const mesh = new THREE.Mesh(geom, chipMat);
       mesh.position.copy(pos);
-      attachOutline(mesh, 0.02, 0x2e1809);
 
       const vel = new THREE.Vector3(
-        (Math.random() - 0.5) * 4.0,
-        Math.random() * 3.5 + 2.0,
-        (Math.random() - 0.5) * 4.0
+        (Math.random() - 0.5) * 4.2,
+        Math.random() * 3.5 + 2.2,
+        (Math.random() - 0.5) * 4.2
       );
       const rotSpeed = new THREE.Vector3(
         Math.random() * 12 - 6,
@@ -45,17 +44,16 @@ export class ParticleSystem {
 
   // Spawn stone debris & sparks
   spawnStoneDebris(pos, count = 8) {
-    const stoneMat = createCelMaterial({ color: 0x7a8288, flatShading: true });
+    const stoneMat = createCelMaterial({ color: 0x7a8288, hero: false });
     for (let i = 0; i < count; i++) {
-      const geom = new THREE.DodecahedronGeometry(0.12, 0);
+      const geom = new THREE.DodecahedronGeometry(0.14, 0);
       const mesh = new THREE.Mesh(geom, stoneMat);
       mesh.position.copy(pos);
-      attachOutline(mesh, 0.02, 0x1a1e24);
 
       const vel = new THREE.Vector3(
-        (Math.random() - 0.5) * 5.0,
-        Math.random() * 4.0 + 2.5,
-        (Math.random() - 0.5) * 5.0
+        (Math.random() - 0.5) * 5.2,
+        Math.random() * 4.2 + 2.5,
+        (Math.random() - 0.5) * 5.2
       );
 
       this.scene.add(mesh);
@@ -72,17 +70,16 @@ export class ParticleSystem {
 
   // Spawn green foliage leaves on bush gather
   spawnFoliage(pos, count = 10) {
-    const leafMat = createCelMaterial({ color: 0x38a143, flatShading: true });
+    const leafMat = createCelMaterial({ color: 0x38a143, hero: false });
     for (let i = 0; i < count; i++) {
-      const geom = new THREE.PlaneGeometry(0.2, 0.2);
+      const geom = new THREE.PlaneGeometry(0.24, 0.24);
       const mesh = new THREE.Mesh(geom, leafMat);
       mesh.position.copy(pos);
-      attachOutline(mesh, 0.02, 0x0f3e14);
 
       const vel = new THREE.Vector3(
-        (Math.random() - 0.5) * 3.0,
-        Math.random() * 2.5 + 1.5,
-        (Math.random() - 0.5) * 3.0
+        (Math.random() - 0.5) * 3.2,
+        Math.random() * 2.8 + 1.8,
+        (Math.random() - 0.5) * 3.2
       );
 
       this.scene.add(mesh);
@@ -104,14 +101,12 @@ export class ParticleSystem {
     
     // Cross/Star shape
     const group = new THREE.Group();
-    const g1 = new THREE.PlaneGeometry(0.5, 0.12);
-    const g2 = new THREE.PlaneGeometry(0.12, 0.5);
+    const g1 = new THREE.PlaneGeometry(0.55, 0.14);
+    const g2 = new THREE.PlaneGeometry(0.14, 0.55);
     const m1 = new THREE.Mesh(g1, starMat);
     const m2 = new THREE.Mesh(g2, starMat);
     group.add(m1, m2);
     group.position.copy(pos);
-    attachOutline(m1, 0.03, 0x000000);
-    attachOutline(m2, 0.03, 0x000000);
 
     this.scene.add(group);
     this.particles.push({
